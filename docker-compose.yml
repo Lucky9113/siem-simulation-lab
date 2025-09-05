@@ -1,0 +1,43 @@
+    version: '3.7'
+    services:
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:7.17.5
+        container_name: elasticsearch
+        environment:
+          - discovery.type=single-node
+          - "ES_JAVA_OPTS=-Xms512m -Xmx512m" # Adjust memory as needed
+        ports:
+          - "9200:9200"
+        networks:
+          - elastic
+
+      kibana:
+        image: docker.elastic.co/kibana/kibana:7.17.5
+        container_name: kibana
+        ports:
+          - "5601:5601"
+        depends_on:
+          - elasticsearch
+        networks:
+          - elastic
+
+      # Our "Victim" machine where attacks will happen
+      victim:
+        image: ubuntu:24.04
+        container_name: victim
+        # Keep the container running and allow us to access its shell
+        command: >
+          bash -c "apt-get update &&
+                   apt-get install -y ssh sudo &&
+                   useradd -m -s /bin/bash attacker &&
+                   echo 'attacker:password123' | chpasswd &&
+                   service ssh start &&
+                   tail -f /dev/null"
+        networks:
+          - elastic
+
+    networks:
+      elastic:
+        driver: bridge
+    
+
